@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "auto-liker"
+version = "0.1.0"
+description = "Обработка анкет Telegram/VK и подключение Twinby Android"
+requires-python = ">=3.11"
+dependencies = [
+    "pillow>=12,<14",
+    "playwright>=1.50,<2",
+    "qrcode>=8.2,<9",
+    "tzdata",
+    "zxing-cpp>=3,<4",
+]
+
+[project.scripts]
+auto-liker = "auto_liker.cli:main"
+
+[project.optional-dependencies]
+twinby = [
+    "appium-python-client>=6,<7",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

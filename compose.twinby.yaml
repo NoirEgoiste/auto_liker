@@ -1,0 +1,106 @@
+name: auto-liker-twinby
+
+services:
+  android:
+    image: auto-liker-twinby-android:local
+    platform: linux/amd64
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: docker/android/Dockerfile
+      args:
+        ACCEPT_ANDROID_SDK_LICENSES: ${ACCEPT_ANDROID_SDK_LICENSES:-no}
+    devices:
+      - /dev/kvm:/dev/kvm
+    group_add:
+      - ${KVM_GID:?Set KVM_GID to the group owning /dev/kvm}
+    environment:
+      MEMORY_MIB: "2560"
+      EMULATOR_CORES: "4"
+    volumes:
+      - android_data:/home/android/.android
+      - adb_keys:/adb-keys
+    ports:
+      - 127.0.0.1:${TWINBY_UI_PORT:-6080}:6080
+    shm_size: 256mb
+    mem_limit: 4g
+    oom_score_adj: 500
+    stop_grace_period: 45s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  appium:
+    image: auto-liker-twinby-appium:local
+    platform: linux/amd64
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: docker/appium/Dockerfile
+      args:
+        ACCEPT_ANDROID_SDK_LICENSES: ${ACCEPT_ANDROID_SDK_LICENSES:-no}
+    depends_on:
+      android:
+        condition: service_healthy
+    volumes:
+      - adb_keys:/adb-keys:ro
+    environment:
+      ANDROID_SERIAL: android:5555
+      APPIUM_LOG_LEVEL: ${APPIUM_LOG_LEVEL:-warn}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    stop_grace_period: 30s
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  client:
+    image: auto-liker-twinby-client:local
+    platform: linux/amd64
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles: [tools]
+    depends_on:
+      appium:
+        condition: service_healthy
+    environment:
+      APPIUM_SERVER_URL: http://appium:4723
+    volumes:
+      - type: bind
+        source: ./.private/twinby/inspection
+        target: /app/.private/twinby/inspection
+        bind:
+          create_host_path: false
+    command:
+      - --platform
+      - twinby
+      - --inspect-ui
+      - --inspect-interactive
+      - --android-udid
+      - android:5555
+    stdin_open: true
+    tty: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    stop_grace_period: 45s
+
+networks:
+  default:
+    # QEMU's modem uses ::1 with AI_ADDRCONFIG. A non-loopback IPv6
+    # address is needed even though the modem connection stays local.
+    enable_ipv6: true
+
+volumes:
+  android_data:
+  adb_keys:

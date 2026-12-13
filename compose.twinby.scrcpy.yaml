@@ -1,0 +1,15 @@
+# Optional local Windows viewer. Keep the authenticated device port on loopback.
+services:
+  android:
+    environment:
+      ANDROID_VIEWER: scrcpy
+    ports: !override
+      - "127.0.0.1:${TWINBY_ADB_PORT:-5558}:5555"
+
+  client:
+    volumes: !override
+      - type: bind
+        source: ${TWINBY_INSPECTION_DIR:?Set the Windows folder for Twinby inspection files}
+        target: /app/.private/twinby/inspection
+        bind:
+          create_host_path: false
